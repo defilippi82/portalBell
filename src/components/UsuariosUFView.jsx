@@ -313,7 +313,7 @@ export default function UsuariosUFView() {
               <input type="text" placeholder="Departamento" value={departamento} onChange={(e) => setDepartamento(e.target.value)} required style={{ padding: '8px' }} />
               <input type="text" placeholder="Nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} required style={{ padding: '8px' }} />
               <input type="text" placeholder="Apellido" value={apellido} onChange={(e) => setApellido(e.target.value)} required style={{ padding: '8px' }} />
-              <input type="text" placeholder="Teléfono (54911...)" value={telefono} onChange={(e) => setTelefono(e.target.value)} required style={{ padding: '8px' }} />
+              <input type="text" placeholder="Teléfono (5411...)" value={telefono} onChange={(e) => setTelefono(e.target.value)} required style={{ padding: '8px' }} />
               <input type="email" placeholder="Correo" value={correo} onChange={(e) => setCorreo(e.target.value)} required style={{ padding: '8px' }} />
               
               <div style={{ gridColumn: '1 / -1', display: 'flex', gap: '10px', marginTop: '10px' }}>

@@ -1716,7 +1716,7 @@ const iniciarVideollamadaEntrante = async (callId) => {
 
             <input
               type="text"
-              placeholder="Celular (54911...)"
+              placeholder="Celular (5411...)"
               value={nuevoSubTelefono}
               onChange={e => setNuevoSubTelefono(e.target.value)}
               required
@@ -2835,7 +2835,7 @@ const handleTogglePush = async () => {
           <form onSubmit={agregarSubUsuario} style={{ display: 'flex', gap: '8px', marginBottom: '10px', flexWrap: 'wrap' }}>
             <input type="text" placeholder="Nombre y Apellido" value={nuevoSubNombre} onChange={e => setNuevoSubNombre(e.target.value)} required style={{ flex: 2, padding: '8px' }} />
             <input type="text" placeholder="Rol (Ej: Pareja, Hijo)" value={nuevoSubRol} onChange={e => setNuevoSubRol(e.target.value)} style={{ flex: 1, padding: '8px' }} />
-            <input type="text" placeholder="Celular (54911...)" value={nuevoSubTelefono} onChange={e => setNuevoSubTelefono(e.target.value)} required style={{ flex: 1.5, padding: '8px' }} />
+            <input type="text" placeholder="Celular (5411...)" value={nuevoSubTelefono} onChange={e => setNuevoSubTelefono(e.target.value)} required style={{ flex: 1.5, padding: '8px' }} />
             <button type="submit" style={{ background: '#007bff', color: 'white', border: 'none', padding: '8px 12px', borderRadius: '4px', cursor: 'pointer' }}>Agregar</button>
           </form>
         )}
