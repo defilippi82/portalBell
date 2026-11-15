@@ -24,8 +24,8 @@ function HomeRedirect() {
 export default function App() {
   return (
     <Router>
-      <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
-        <main style={{ flex: 1, marginBottom: '40px' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', minHeight: 'auto' }}>
+        <main style={{ flex: 1, marginBottom: 'auto' }}>
           <Routes>
             <Route path="/" element={<HomeRedirect />} />
             <Route path="/timbre" element={<VisitanteView />} />
