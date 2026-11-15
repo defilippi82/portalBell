@@ -395,7 +395,7 @@ exports.enviarFallbackWhatsapp = onTaskDispatched(
             to: telefono,
             type: "template",
             template: {
-              name: "NOMBRE_DE_TU_PLANTILLA", // <-- Poné acá el nombre exacto con el que la guardaste
+              name: "aviso_timbre", // <-- Poné acá el nombre exacto con el que la guardaste
               language: {
                 code: "es", // O "es_AR" según el idioma exacto que seleccionaste arriba
               },
@@ -405,12 +405,12 @@ exports.enviarFallbackWhatsapp = onTaskDispatched(
                   parameters: [
                     {
                       type: "text",
-                      parameter_name: "vistante_id",
+                      parameter_name: "vistante",
                       text: llamada.nombreVisitante || "Un visitante",
                     },
                     {
                       type: "text",
-                      parameter_name: "unidad_name",
+                      parameter_name: "unidad",
                       text: String(llamada.uf || ""),
                     },
                   ],
