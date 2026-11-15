@@ -427,7 +427,7 @@ exports.enviarFallbackWhatsapp = onTaskDispatched(
                   parameters: [
                     {
                       type: "text",
-                      parameter_name: "vistante",
+                      parameter_name: "visitante",
                       text: llamada.nombreVisitante || "Un visitante",
                     },
                     {
