@@ -4,8 +4,8 @@ import VisitanteView from './components/VisitanteView';
 import ResidenteView from './components/ResidenteView';
 import UsuariosUFView from './components/UsuariosUFView';
 import { Privacidad } from './components/privacidad';
+import { Footer } from './components/Footer';
 
-// Componente para detectar si hay una sesión de residente guardada
 function HomeRedirect() {
   const navigate = useNavigate();
 
@@ -13,7 +13,6 @@ function HomeRedirect() {
     const ufGuardada = localStorage.getItem('portal_uf');
     const tokenGuardado = localStorage.getItem('portal_token');
 
-    // Si el usuario ya abrió su link de residente en este celu, lo mandamos directo a su panel
     if (ufGuardada && tokenGuardado) {
       navigate(`/residente?uf=${ufGuardada}&token=${tokenGuardado}`, { replace: true });
     }
@@ -25,15 +24,22 @@ function HomeRedirect() {
 export default function App() {
   return (
     <Router>
-      <Routes>
-        <Route path="/" element={<HomeRedirect />} />
-        <Route path="/timbre" element={<VisitanteView />} />
-        <Route path="/visitante" element={<VisitanteView />} />
-        <Route path="/residente" element={<ResidenteView />} />
-        <Route path="/administrador" element={<UsuariosUFView />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-        <Route path="/privacidad" element={<Privacidad />} />
-      </Routes>
+      <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
+        <main style={{ flex: 1, marginBottom: '40px' }}>
+          <Routes>
+            <Route path="/" element={<HomeRedirect />} />
+            <Route path="/timbre" element={<VisitanteView />} />
+            <Route path="/visitante" element={<VisitanteView />} />
+            <Route path="/residente" element={<ResidenteView />} />
+            <Route path="/administrador" element={<UsuariosUFView />} />
+            <Route path="/privacidad" element={<Privacidad />} />
+            {/* El comodín "*" siempre debe ir al final */}
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </main>
+
+        <Footer />
+      </div>
     </Router>
   );
 }
