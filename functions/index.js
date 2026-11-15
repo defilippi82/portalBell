@@ -383,7 +383,7 @@ exports.enviarFallbackWhatsapp = onTaskDispatched(
       const token = whatsappToken.value();
 
 
-      const response = await fetch(
+      /*const response = await fetch(
         `https://graph.facebook.com/v18.0/${phoneId}/messages`,
         {
           method: "POST",
@@ -403,8 +403,8 @@ exports.enviarFallbackWhatsapp = onTaskDispatched(
             },
           }),
         }
-      );
-     /* const response = await fetch(
+      );*/
+      const response = await fetch(
         `https://graph.facebook.com/v18.0/${phoneId}/messages`,
         {
           method: "POST",
@@ -454,7 +454,7 @@ exports.enviarFallbackWhatsapp = onTaskDispatched(
             },
           }),
         }
-      );*/
+      );
 
       const resultadoMeta = await response.json();
 
