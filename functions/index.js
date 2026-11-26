@@ -116,6 +116,12 @@ exports.enviarNotificacionLlamada = onDocumentCreated(
 
       const telefonoResidente = unidadData.telefono || "";
 
+      // Consultar si el edificio tiene habilitado el adicional de WhatsApp.
+      const edificioSnap = await db.collection("edificios").doc(edificioId).get();
+      const whatsappHabilitado = edificioSnap.exists
+        ? Boolean(edificioSnap.data()?.whatsappHabilitado)
+        : false;
+
       // Completar los datos de la llamada sin pisar estados existentes.
       await db.runTransaction(async (tx) => {
         const llamadaSnap = await tx.get(
@@ -127,6 +133,7 @@ exports.enviarNotificacionLlamada = onDocumentCreated(
         const actual = llamadaSnap.data();
         const actualizacion = {
           telefonoResidente,
+          whatsappHabilitado,
         };
 
         if (!actual.estado) {
@@ -223,29 +230,36 @@ exports.enviarNotificacionLlamada = onDocumentCreated(
       // PROGRAMAR FALLBACK DE WHATSAPP
       // -------------------------------------------------
 
-      try {
-        await queueWhatsapp.enqueue(
-          { llamadoId },
-          {
-            id: `whatsapp-${llamadoId}`,
-            scheduleDelaySeconds: 1,
-            dispatchDeadlineSeconds: 60,
-          }
-        );
+      if (whatsappHabilitado) {
+        try {
+          await queueWhatsapp.enqueue(
+            { llamadoId },
+            {
+              id: `whatsapp-${llamadoId}`,
+              scheduleDelaySeconds: 1,
+              dispatchDeadlineSeconds: 60,
+            }
+          );
 
-        logger.info("Tarea WhatsApp programada", { llamadoId });
-      } catch (error) {
-        // Si la tarea ya existe, consideramos que ya fue programada.
-        if (
-          error.code === "functions/task-already-exists" ||
-          error.code === "already-exists"
-        ) {
-          logger.info("La tarea WhatsApp ya estaba programada", {
-            llamadoId,
-          });
-        } else {
-          throw error;
+          logger.info("Tarea WhatsApp programada", { llamadoId });
+        } catch (error) {
+          // Si la tarea ya existe, consideramos que ya fue programada.
+          if (
+            error.code === "functions/task-already-exists" ||
+            error.code === "already-exists"
+          ) {
+            logger.info("La tarea WhatsApp ya estaba programada", {
+              llamadoId,
+            });
+          } else {
+            throw error;
+          }
         }
+      } else {
+        logger.info("WhatsApp deshabilitado para el edificio; se omite tarea", {
+          llamadoId,
+          edificioId,
+        });
       }
 
       await marcarProcesoCompletado(procesoRef, "push_y_whatsapp_programado");

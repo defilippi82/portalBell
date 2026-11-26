@@ -7,7 +7,7 @@ export default function UsuariosUFView() {
   const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(false);
   const [adminEmail, setAdminEmail] = useState('');
   const [adminPass, setAdminPass] = useState('');
-  
+
   // Gestión de Edificios y GPS
   const [edificios, setEdificios] = useState([]);
   const [edificioSeleccionado, setEdificioSeleccionado] = useState('');
@@ -16,6 +16,7 @@ export default function UsuariosUFView() {
   const [latitud, setLatitud] = useState('');
   const [longitud, setLongitud] = useState('');
   const [obteniendoGps, setObteniendoGps] = useState(false);
+  const [actualizandoWhatsapp, setActualizandoWhatsapp] = useState(false);
 
   // Campos del formulario de Unidades Funcionales
   const [uf, setUf] = useState('');
@@ -43,7 +44,6 @@ export default function UsuariosUFView() {
     }
   }, [edificioSeleccionado]);
 
-  // Login con Firebase Auth
   const handleAdminLogin = async (e) => {
     e.preventDefault();
     try {
@@ -65,7 +65,7 @@ export default function UsuariosUFView() {
   const cargarEdificios = async () => {
     try {
       const querySnapshot = await getDocs(collection(db, 'edificios'));
-      const docs = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      const docs = querySnapshot.docs.map(d => ({ id: d.id, ...d.data() }));
       setEdificios(docs);
       if (docs.length > 0 && !edificioSeleccionado) {
         setEdificioSeleccionado(docs[0].id);
@@ -75,7 +75,6 @@ export default function UsuariosUFView() {
     }
   };
 
-  // Capturar coordenadas GPS actuales desde el navegador/celular
   const obtenerUbicacionGps = () => {
     if (!navigator.geolocation) {
       alert("Tu navegador no soporta geolocalización.");
@@ -101,7 +100,7 @@ export default function UsuariosUFView() {
   const crearEdificio = async (e) => {
     e.preventDefault();
     if (!nombreNuevoEdificio) return;
-    
+
     if (!latitud || !longitud) {
       alert("Por favor, capturá las coordenadas GPS de la entrada del edificio para habilitar el QR.");
       return;
@@ -113,6 +112,7 @@ export default function UsuariosUFView() {
         direccion: direccionEdificio,
         lat: parseFloat(latitud),
         lng: parseFloat(longitud),
+        whatsappHabilitado: false,
         adminId: auth.currentUser?.uid,
         fechaCreacion: new Date().toISOString()
       });
@@ -121,10 +121,33 @@ export default function UsuariosUFView() {
       setDireccionEdificio('');
       setLatitud('');
       setLongitud('');
-      cargarEdificios();
+      await cargarEdificios();
       setEdificioSeleccionado(docRef.id);
     } catch (error) {
       console.error("Error al crear edificio:", error);
+    }
+  };
+
+  const toggleWhatsappEdificio = async () => {
+    if (!edificioSeleccionado) return;
+    const actual = edificios.find(e => e.id === edificioSeleccionado);
+    const nuevoEstado = !Boolean(actual?.whatsappHabilitado);
+
+    setActualizandoWhatsapp(true);
+    try {
+      await updateDoc(doc(db, 'edificios', edificioSeleccionado), {
+        whatsappHabilitado: nuevoEstado
+      });
+      setEdificios(prev =>
+        prev.map(ed =>
+          ed.id === edificioSeleccionado ? { ...ed, whatsappHabilitado: nuevoEstado } : ed
+        )
+      );
+    } catch (error) {
+      console.error("Error actualizando WhatsApp del edificio:", error);
+      alert("No se pudo actualizar la opción de WhatsApp.");
+    } finally {
+      setActualizandoWhatsapp(false);
     }
   };
 
@@ -132,7 +155,7 @@ export default function UsuariosUFView() {
     try {
       const q = query(collection(db, 'unidades'), where('edificioId', '==', edId));
       const querySnapshot = await getDocs(q);
-      const docs = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      const docs = querySnapshot.docs.map(d => ({ id: d.id, ...d.data() }));
       setListaUnidades(docs);
     } catch (error) {
       console.error("Error cargando unidades:", error);
@@ -215,20 +238,20 @@ export default function UsuariosUFView() {
       <div style={{ padding: '20px', maxWidth: '400px', margin: '50px auto', textAlign: 'center', fontFamily: 'sans-serif' }}>
         <h2>Acceso Administrador</h2>
         <form onSubmit={handleAdminLogin} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          <input 
-            type="email" 
-            placeholder="Correo electrónico" 
-            value={adminEmail} 
-            onChange={(e) => setAdminEmail(e.target.value)} 
-            required 
+          <input
+            type="email"
+            placeholder="Correo electrónico"
+            value={adminEmail}
+            onChange={(e) => setAdminEmail(e.target.value)}
+            required
             style={{ padding: '8px' }}
           />
-          <input 
-            type="password" 
-            placeholder="Contraseña" 
-            value={adminPass} 
-            onChange={(e) => setAdminPass(e.target.value)} 
-            required 
+          <input
+            type="password"
+            placeholder="Contraseña"
+            value={adminPass}
+            onChange={(e) => setAdminPass(e.target.value)}
+            required
             style={{ padding: '8px' }}
           />
           <button type="submit" style={{ padding: '10px', background: '#007bff', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer' }}>Ingresar</button>
@@ -238,6 +261,7 @@ export default function UsuariosUFView() {
   }
 
   const edificioActualObj = edificios.find(e => e.id === edificioSeleccionado);
+  const whatsappActivo = Boolean(edificioActualObj?.whatsappHabilitado);
 
   return (
     <div style={{ padding: '20px', maxWidth: '1000px', margin: '0 auto', fontFamily: 'sans-serif' }}>
@@ -245,12 +269,12 @@ export default function UsuariosUFView() {
         <h2>Panel de Administración Multiedificio</h2>
         <button onClick={handleLogout} style={{ background: '#dc3545', color: 'white', border: 'none', padding: '8px 12px', borderRadius: '4px', cursor: 'pointer' }}>Cerrar Sesión</button>
       </div>
-      
+
       {/* SECCIÓN EDIFICIOS */}
       <div style={{ background: '#e9ecef', padding: '15px', borderRadius: '8px', marginBottom: '20px' }}>
         <h3>🏢 Seleccionar o Crear Edificio</h3>
-        <select 
-          value={edificioSeleccionado} 
+        <select
+          value={edificioSeleccionado}
           onChange={(e) => setEdificioSeleccionado(e.target.value)}
           style={{ padding: '10px', fontSize: '16px', borderRadius: '4px', width: '100%', marginBottom: '15px' }}
         >
@@ -259,6 +283,47 @@ export default function UsuariosUFView() {
             <option key={ed.id} value={ed.id}>{ed.nombre} ({ed.direccion || 'Sin dirección'})</option>
           ))}
         </select>
+
+        {edificioSeleccionado && (
+          <div style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '10px',
+            background: '#fff',
+            padding: '12px',
+            borderRadius: '6px',
+            border: '1px solid #ced4da',
+            marginBottom: '15px'
+          }}>
+            <div>
+              <strong>💬 Aviso por WhatsApp (Adicional):</strong>{' '}
+              <span style={{ color: whatsappActivo ? '#198754' : '#6c757d', fontWeight: 'bold' }}>
+                {whatsappActivo ? 'Habilitado' : 'Deshabilitado'}
+              </span>
+              <div style={{ fontSize: '12px', color: '#555' }}>
+                Activa o desactiva el envío automático por WhatsApp para {edificioActualObj?.nombre}.
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={toggleWhatsappEdificio}
+              disabled={actualizandoWhatsapp}
+              style={{
+                background: whatsappActivo ? '#6c757d' : '#25D366',
+                color: 'white',
+                border: 'none',
+                padding: '8px 14px',
+                borderRadius: '4px',
+                cursor: 'pointer',
+                fontWeight: 'bold'
+              }}
+            >
+              {actualizandoWhatsapp ? 'Guardando...' : whatsappActivo ? 'Deshabilitar WhatsApp' : 'Habilitar WhatsApp'}
+            </button>
+          </div>
+        )}
 
         <form onSubmit={crearEdificio} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
           <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
@@ -286,16 +351,16 @@ export default function UsuariosUFView() {
           <div style={{ background: '#e2f0d9', padding: '15px', borderRadius: '8px', marginBottom: '20px', textAlign: 'center' }}>
             <h3 style={{ margin: '0 0 5px 0' }}>📱 Código QR Puerta: {edificioActualObj?.nombre}</h3>
             <p style={{ margin: '0 0 15px 0', fontSize: '13px', color: '#555' }}>Escanealo en la entrada del edificio para validar el acceso por geolocalización.</p>
-            
+
             <div style={{ background: 'white', display: 'inline-block', padding: '15px', borderRadius: '8px', boxShadow: '0 2px 5px rgba(0,0,0,0.1)' }}>
-              <img 
-                src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(obtenerUrlTimbreEdificio())}`} 
-                alt="QR de acceso al edificio" 
+              <img
+                src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(obtenerUrlTimbreEdificio())}`}
+                alt="QR de acceso al edificio"
                 style={{ display: 'block', margin: '0 auto 12px auto' }}
               />
-              <a 
-                href={`https://api.qrserver.com/v1/create-qr-code/?size=400x400&data=${encodeURIComponent(obtenerUrlTimbreEdificio())}`} 
-                target="_blank" 
+              <a
+                href={`https://api.qrserver.com/v1/create-qr-code/?size=400x400&data=${encodeURIComponent(obtenerUrlTimbreEdificio())}`}
+                target="_blank"
                 rel="noopener noreferrer"
                 style={{ background: '#007bff', color: 'white', padding: '8px 15px', textDecoration: 'none', borderRadius: '4px', fontWeight: 'bold', fontSize: '13px', display: 'inline-block' }}
               >
@@ -315,7 +380,7 @@ export default function UsuariosUFView() {
               <input type="text" placeholder="Apellido" value={apellido} onChange={(e) => setApellido(e.target.value)} required style={{ padding: '8px' }} />
               <input type="text" placeholder="Teléfono (5411...)" value={telefono} onChange={(e) => setTelefono(e.target.value)} required style={{ padding: '8px' }} />
               <input type="email" placeholder="Correo" value={correo} onChange={(e) => setCorreo(e.target.value)} required style={{ padding: '8px' }} />
-              
+
               <div style={{ gridColumn: '1 / -1', display: 'flex', gap: '10px', marginTop: '10px' }}>
                 <button type="submit" style={{ backgroundColor: idEditando ? '#ffc107' : '#007bff', color: idEditando ? 'black' : 'white', padding: '10px 20px', border: 'none', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold' }}>
                   {idEditando ? 'Guardar Cambios' : 'Guardar y Generar Acceso'}
