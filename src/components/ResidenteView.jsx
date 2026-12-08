@@ -3,6 +3,7 @@ import React, { useState, useEffect, useRef } from 'react';
 
 import {
   db,
+  obtenerAuth,
   solicitarPermisoNotificaciones,
   escucharMensajesPush
 } from '../firebaseConfig/firebase';
@@ -237,6 +238,26 @@ export default function ResidenteView() {
   const buscarDatosUnidad = async (ufBuscada) => {
 
     try {
+      const tokenGuardado = localStorage.getItem('portal_token');
+      if (tokenGuardado) {
+        try {
+          const respAuth = await fetch('https://southamerica-east1-portalbell.cloudfunctions.net/autenticarResidente', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ uf: ufBuscada, token: tokenGuardado })
+          });
+          if (respAuth.ok) {
+            const authData = await respAuth.json();
+            if (authData.customToken) {
+              const auth = await obtenerAuth();
+              const { signInWithCustomToken } = await import('firebase/auth');
+              await signInWithCustomToken(auth, authData.customToken);
+            }
+          }
+        } catch (authErr) {
+          console.warn('No se pudo autenticar con Custom Token:', authErr);
+        }
+      }
 
       const q = query(
         collection(db, 'unidades'),

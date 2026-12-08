@@ -1,6 +1,7 @@
 
 const { onDocumentCreated } = require("firebase-functions/v2/firestore");
 const { onTaskDispatched } = require("firebase-functions/tasks");
+const { onRequest } = require("firebase-functions/v2/https");
 const { logger } = require("firebase-functions");
 const { defineSecret } = require("firebase-functions/params");
 
@@ -527,6 +528,163 @@ async function marcarProcesoCompletado(procesoRef, resultado) {
     { merge: true }
   );
 }
+
+// -----------------------------------------------------
+// 4. AUTENTICACIÓN TRANSPARENTE DE RESIDENTE (CUSTOM TOKEN)
+// -----------------------------------------------------
+
+exports.autenticarResidente = onRequest(
+  { region: REGION, cors: true },
+  async (req, res) => {
+    if (req.method !== "POST") {
+      return res.status(405).json({ error: "Método no permitido" });
+    }
+
+    try {
+      const { uf, token } = req.body || {};
+      if (!uf || !token) {
+        return res.status(400).json({ error: "Faltan uf o token." });
+      }
+
+      const ufStr = String(uf).trim();
+      const tokenStr = String(token).trim();
+
+      // 1. Verificar si es titular en 'unidades'
+      const titularSnap = await db
+        .collection("unidades")
+        .where("uf", "==", ufStr)
+        .where("token", "==", tokenStr)
+        .limit(1)
+        .get();
+
+      let unidadId = null;
+      let edificioId = null;
+      let tipoUsuario = "titular";
+      let uid = null;
+
+      if (!titularSnap.empty) {
+        const docU = titularSnap.docs[0];
+        unidadId = docU.id;
+        edificioId = docU.data().edificioId || "";
+        uid = `titular_${unidadId}`;
+      } else {
+        // 2. Verificar si es cohabitante en 'sub_usuarios'
+        const subSnap = await db
+          .collection("sub_usuarios")
+          .where("token", "==", tokenStr)
+          .limit(1)
+          .get();
+
+        if (!subSnap.empty) {
+          const subDoc = subSnap.docs[0];
+          const subData = subDoc.data();
+          const uDoc = await db.collection("unidades").doc(subData.unidadId).get();
+          if (uDoc.exists && String(uDoc.data().uf) === ufStr) {
+            unidadId = uDoc.id;
+            edificioId = uDoc.data().edificioId || "";
+            tipoUsuario = "cohabitante";
+            uid = `sub_${subDoc.id}`;
+          }
+        }
+      }
+
+      if (!unidadId) {
+        return res.status(403).json({ error: "Token inválido para la unidad." });
+      }
+
+      const customToken = await admin.auth().createCustomToken(uid, {
+        role: "residente",
+        tipoUsuario,
+        unidadId,
+        edificioId,
+        uf: ufStr,
+      });
+
+      return res.status(200).json({ ok: true, customToken, unidadId, edificioId });
+    } catch (error) {
+      logger.error("Error en autenticarResidente:", { mensaje: error.message });
+      return res.status(500).json({ error: "Error interno de autenticación." });
+    }
+  }
+);
+
+// -----------------------------------------------------
+// 5. INICIAR TIMBRE (VISITANTE SIN LOGIN + VISITANTES FRECUENTES)
+// -----------------------------------------------------
+
+exports.iniciarTimbre = onRequest(
+  { region: REGION, cors: true },
+  async (req, res) => {
+    if (req.method !== "POST") {
+      return res.status(405).json({ error: "Método no permitido" });
+    }
+
+    try {
+      const { edificioId, uf, tipo, visitorId } = req.body || {};
+
+      if (!edificioId || !uf || !["chat", "video"].includes(tipo)) {
+        return res.status(400).json({ error: "Datos de timbre inválidos." });
+      }
+
+      const ufStr = String(uf).trim();
+      const vId = String(visitorId || "visitor_anonimo").trim();
+
+      // Verificar que exista la unidad en ese edificio
+      const unidadSnap = await db
+        .collection("unidades")
+        .where("edificioId", "==", String(edificioId))
+        .where("uf", "==", ufStr)
+        .limit(1)
+        .get();
+
+      if (unidadSnap.empty) {
+        return res.status(404).json({ error: "Unidad no encontrada." });
+      }
+
+      const unidadDoc = unidadSnap.docs[0];
+      const unidadId = unidadDoc.id;
+
+      // Resolver visitante frecuente y su alias (si el residente ya le asignó uno)
+      let aliasVisitante = "";
+      const frecSnap = await db
+        .collection("visitantes_frecuentes")
+        .where("unidadId", "==", unidadId)
+        .where("visitorId", "==", vId)
+        .limit(1)
+        .get();
+
+      const ahoraISO = new Date().toISOString();
+      if (!frecSnap.empty) {
+        const frecDoc = frecSnap.docs[0];
+        aliasVisitante = frecDoc.data().alias || "";
+        await frecDoc.ref.update({ ultimaVisita: ahoraISO });
+      } else {
+        await db.collection("visitantes_frecuentes").add({
+          edificioId: String(edificioId),
+          unidadId,
+          visitorId: vId,
+          alias: "",
+          ultimaVisita: ahoraISO,
+        });
+      }
+
+      const llamadaRef = await db.collection("llamadas").add({
+        edificioId: String(edificioId),
+        uf: ufStr,
+        tipo,
+        visitorId: vId,
+        nombreVisitante: aliasVisitante,
+        estado: "activo",
+        fecha: ahoraISO,
+      });
+
+      return res.status(200).json({ ok: true, llamadaId: llamadaRef.id });
+    } catch (error) {
+      logger.error("Error en iniciarTimbre:", { mensaje: error.message });
+      return res.status(500).json({ error: "No se pudo iniciar el timbre." });
+    }
+  }
+);
 
 
 //gemini

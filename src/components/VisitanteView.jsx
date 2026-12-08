@@ -111,8 +111,13 @@ export default function VisitanteView() {
         return;
       }
 
-      const q = query(collection(db, 'unidades'), where('edificioId', '==', idEd));
-      const querySnapshot = await getDocs(q);
+      let q = query(collection(db, 'unidadesPublicas'), where('edificioId', '==', idEd));
+      let querySnapshot = await getDocs(q);
+      if (querySnapshot.empty) {
+        // Fallback temporal mientras se sincroniza unidadesPublicas
+        q = query(collection(db, 'unidades'), where('edificioId', '==', idEd));
+        querySnapshot = await getDocs(q);
+      }
       const lista = querySnapshot.docs.map(d => ({ id: d.id, ...d.data() }));
       setUnidades(lista);
 
@@ -173,44 +178,30 @@ export default function VisitanteView() {
 
     setModoLlamada(tipo);
     try {
-      const llamadaRef = await addDoc(collection(db, 'llamadas'), {
-        edificioId,
-        uf: String(ufSeleccionada.uf),
-        tipo: tipo,
-        visitorId: visitorId,
-        estado: 'activo',
-        fecha: new Date().toISOString()
-      });
-      setLlamadaId(llamadaRef.id);
-
-      // Gestión de visitantes frecuentes (único por unidad)
-      const qFrecuentes = query(
-        collection(db, 'visitantes_frecuentes'),
-        where('unidadId', '==', ufSeleccionada.id),
-        where('visitorId', '==', visitorId)
-      );
-      const snapshotFrecuentes = await getDocs(qFrecuentes);
-
-      if (!snapshotFrecuentes.empty) {
-        const docExistenteId = snapshotFrecuentes.docs[0].id;
-        await updateDoc(doc(db, 'visitantes_frecuentes', docExistenteId), {
-          ultimaVisita: new Date().toISOString()
-        });
-      } else {
-        await addDoc(collection(db, 'visitantes_frecuentes'), {
+      const resp = await fetch('https://southamerica-east1-portalbell.cloudfunctions.net/iniciarTimbre', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
           edificioId,
-          unidadId: ufSeleccionada.id,
-          visitorId: visitorId,
-          alias: '',
-          ultimaVisita: new Date().toISOString()
-        });
+          uf: String(ufSeleccionada.uf),
+          tipo,
+          visitorId,
+        }),
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.llamadaId) {
+        throw new Error(data.error || 'No se pudo iniciar la llamada');
       }
 
+      setLlamadaId(data.llamadaId);
+
       if (tipo === 'video') {
-        iniciarWebRTCVisitante(llamadaRef.id);
+        iniciarWebRTCVisitante(data.llamadaId);
       }
     } catch (e) {
       console.error("Error iniciando llamada:", e);
+      alert("No se pudo conectar con el timbre. Intentá nuevamente.");
+      setModoLlamada(null);
     }
   };
 

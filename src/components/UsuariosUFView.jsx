@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { db, obtenerAuth } from '../firebaseConfig/firebase';
 import { signInWithEmailAndPassword, signOut } from 'firebase/auth';
-import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc, query, where } from 'firebase/firestore';
+import { collection, addDoc, getDocs, doc, setDoc, updateDoc, deleteDoc, query, where } from 'firebase/firestore';
 
 export default function UsuariosUFView() {
   const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(false);
@@ -175,15 +175,27 @@ export default function UsuariosUFView() {
       if (idEditando) {
         const docRef = doc(db, 'unidades', idEditando);
         await updateDoc(docRef, { uf, piso, departamento, nombre, apellido, telefono, correo });
+        await setDoc(doc(db, 'unidadesPublicas', idEditando), {
+          edificioId: edificioSeleccionado,
+          uf,
+          piso,
+          departamento
+        });
         alert(`UF ${uf} actualizada con éxito.`);
         setIdEditando(null);
       } else {
         const tokenAcceso = btoa(`${uf}_${Date.now()}`);
-        await addDoc(collection(db, 'unidades'), {
+        const nuevaRef = await addDoc(collection(db, 'unidades'), {
           edificioId: edificioSeleccionado,
           uf, piso, departamento, nombre, apellido, telefono, correo,
           token: tokenAcceso,
           fechaAlta: new Date().toISOString()
+        });
+        await setDoc(doc(db, 'unidadesPublicas', nuevaRef.id), {
+          edificioId: edificioSeleccionado,
+          uf,
+          piso,
+          departamento
         });
         alert(`UF ${uf} creada con éxito.`);
       }
@@ -210,11 +222,35 @@ export default function UsuariosUFView() {
     if (window.confirm(`¿Estás seguro de que querés borrar la UF ${ufNombre}?`)) {
       try {
         await deleteDoc(doc(db, 'unidades', id));
+        await deleteDoc(doc(db, 'unidadesPublicas', id)).catch(() => {});
         alert('Unidad eliminada correctamente.');
         cargarUnidades(edificioSeleccionado);
       } catch (error) {
         console.error("Error al eliminar:", error);
       }
+    }
+  };
+
+  const sincronizarDirectorioPublico = async () => {
+    if (!edificioSeleccionado || listaUnidades.length === 0) {
+      alert('No hay unidades cargadas para sincronizar.');
+      return;
+    }
+    try {
+      await Promise.all(
+        listaUnidades.map((u) =>
+          setDoc(doc(db, 'unidadesPublicas', u.id), {
+            edificioId: u.edificioId || edificioSeleccionado,
+            uf: u.uf || '',
+            piso: u.piso || '',
+            departamento: u.departamento || ''
+          })
+        )
+      );
+      alert(`Se sincronizaron ${listaUnidades.length} unidades al directorio público.`);
+    } catch (error) {
+      console.error('Error sincronizando directorio:', error);
+      alert('No se pudo sincronizar el directorio.');
     }
   };
 
@@ -397,7 +433,16 @@ export default function UsuariosUFView() {
           </div>
 
           {/* TABLA DE UNIDADES */}
-          <h3>Unidades Funcionales de {edificioActualObj?.nombre}</h3>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '10px' }}>
+            <h3 style={{ margin: 0 }}>Unidades Funcionales de {edificioActualObj?.nombre}</h3>
+            <button
+              type="button"
+              onClick={sincronizarDirectorioPublico}
+              style={{ background: '#0d6efd', color: 'white', border: 'none', padding: '8px 12px', borderRadius: '4px', cursor: 'pointer', fontSize: '13px', fontWeight: 'bold' }}
+            >
+              🔄 Sincronizar directorio público
+            </button>
+          </div>
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', background: 'white', border: '1px solid #ddd' }}>
               <thead>

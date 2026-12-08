@@ -1,0 +1,77 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && request.auth.token.role != 'residente';
+    }
+
+    function isUnidadOwner(unidadId) {
+      return isSignedIn() &&
+        request.auth.token.role == 'residente' &&
+        request.auth.token.unidadId == unidadId;
+    }
+
+    function isUnidadMatch(edificioId, uf) {
+      return isSignedIn() &&
+        request.auth.token.role == 'residente' &&
+        request.auth.token.edificioId == edificioId &&
+        request.auth.token.uf == uf;
+    }
+
+    // Edificios: lectura pública básica (nombre/GPS) para validar el QR en la puerta
+    match /edificios/{edificioId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Directorio público mínimo (solo uf, piso, departamento — sin tokens ni teléfonos)
+    match /unidadesPublicas/{unidadId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Unidades privadas (contiene token, teléfono, correo)
+    match /unidades/{unidadId} {
+      allow read: if isAdmin() || isUnidadOwner(unidadId);
+      allow write: if isAdmin();
+
+      match /dispositivos/{deviceId} {
+        allow read, write: if isAdmin() || isUnidadOwner(unidadId);
+      }
+    }
+
+    // Cohabitantes
+    match /sub_usuarios/{subId} {
+      allow read, write: if isAdmin() || isUnidadOwner(resource.data.unidadId);
+      allow create: if isAdmin() || isUnidadOwner(request.resource.data.unidadId);
+    }
+
+    // Visitantes frecuentes y alias (solo residente dueño o admin)
+    match /visitantes_frecuentes/{docId} {
+      allow read, update, delete: if isAdmin() || isUnidadOwner(resource.data.unidadId);
+      allow create: if isAdmin() || isUnidadOwner(request.resource.data.unidadId);
+    }
+
+    // Historial de timbres (solo residente dueño o admin)
+    match /historial/{docId} {
+      allow read, delete: if isAdmin() || isUnidadMatch(resource.data.edificioId, resource.data.uf);
+      allow create: if isAdmin() || isUnidadMatch(request.resource.data.edificioId, request.resource.data.uf);
+    }
+
+    // Llamadas activas, chat y WebRTC (visitante sin login conoce solo el llamadoId)
+    match /llamadas/{llamadoId} {
+      allow get, update: if true;
+      allow list: if isSignedIn();
+      allow create: if isAdmin(); // Las crea la Cloud Function iniciarTimbre
+
+      match /{subcol}/{docId} {
+        allow read, create: if true;
+      }
+    }
+  }
+}
