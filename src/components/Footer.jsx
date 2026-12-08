@@ -2,45 +2,35 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 
 export const Footer = () => {
+  const year = new Date().getFullYear();
+
   return (
-    <div className="footer text-light text-center p-4">
-      <hr className="sm-4" />
-
-      <section className="sm-4 text-center">
-        {/* --- <a
-           className="btn btn-outline-light btn-floating m-1"
-           href="mailto:federico.filippi@trenesargentinos.gob.ar"
-           role="button"
-           ><i className="fa fa-train "></i
-         ></a>*/}
-
-        <a
-          className="btn btn-outline-light btn-floating m-1"
-          href="https://www.linkedin.com/in/defilippi/"
-          target="_blank"
-          rel="noopener noreferrer"
-          role="button"
-        >
-          <i className="fab fa-linkedin-in"></i>
-        </a>
-            <span className="mx-2"> | </span>
-        <a
-          className="btn btn-outline-light btn-floating m-1"
-          href="https://github.com/defilippi82"
-          target="_blank"
-          rel="noopener noreferrer"
-          role="button"
-        >
-          <i className="fab fa-github"></i>
-        </a>
-      </section>
-
-      <img className="rodapie" src="/img/logo-grisSin-fondo.png" width="75px" height="75px" alt="Logo" />
-      <p className="eslogan">Navegá más allá de lo esperado</p>
-      <p><em>Todos los derechos reservados.© 2026</em></p>
-      
-      {/* Usamos Link en lugar de a para que no recargue la SPA */}
-      <Link to="/privacidad" className="privacidad-link">Política de Privacidad</Link>
-    </div>
+    <footer
+      style={{
+        backgroundColor: '#1e293b',
+        color: '#f8fafc',
+        textAlign: 'center',
+        padding: '16px 12px',
+        marginTop: 'auto',
+        fontFamily: 'sans-serif',
+        fontSize: '13px',
+      }}
+    >
+      <img
+        src="/img/logo-grisSin-fondo.png"
+        width="56"
+        height="56"
+        alt="Logo PortalBell"
+        loading="lazy"
+        style={{ marginBottom: '6px' }}
+      />
+      <div style={{ fontWeight: 600, marginBottom: '4px' }}>PortalBell</div>
+      <div style={{ opacity: 0.75, marginBottom: '6px' }}>
+        Timbre inteligente multiedificio · © {year}
+      </div>
+      <Link to="/privacidad" style={{ color: '#93c5fd', textDecoration: 'underline' }}>
+        Política de Privacidad
+      </Link>
+    </footer>
   );
 };

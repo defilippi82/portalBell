@@ -27,6 +27,7 @@ export default function VisitanteView() {
   const remoteVideoRef = useRef(null);
   const mediaStreamRef = useRef(null);
   const peerConnectionRef = useRef(null);
+  const webrtcUnsubsRef = useRef([]);
 
   const servers = {
     iceServers: [
@@ -247,7 +248,7 @@ export default function VisitanteView() {
       });
 
       // Escuchar la respuesta (Answer) del residente en tiempo real
-      onSnapshot(doc(db, 'llamadas', callId), async (snapshot) => {
+      const unsubAnswer = onSnapshot(doc(db, 'llamadas', callId), async (snapshot) => {
         const data = snapshot.data();
         if (data?.answer && !pc.currentRemoteDescription) {
           const answer = new RTCSessionDescription(data.answer);
@@ -256,7 +257,7 @@ export default function VisitanteView() {
       });
 
       const residentCandidatesCol = collection(db, 'llamadas', callId, 'residentCandidates');
-      onSnapshot(residentCandidatesCol, (snapshot) => {
+      const unsubCandidates = onSnapshot(residentCandidatesCol, (snapshot) => {
         snapshot.docChanges().forEach((change) => {
           if (change.type === 'added') {
             const candidate = new RTCIceCandidate(change.doc.data());
@@ -265,6 +266,8 @@ export default function VisitanteView() {
         });
       });
 
+      webrtcUnsubsRef.current.push(unsubAnswer, unsubCandidates);
+
     } catch (err) {
       console.error("Error en WebRTC Visitante:", err);
       alert("No se pudo iniciar la videollamada. Verificá los permisos de cámara y micrófono.");
@@ -272,6 +275,10 @@ export default function VisitanteView() {
   };
 
   const cerrarVideollamada = () => {
+    webrtcUnsubsRef.current.forEach((unsub) => {
+      try { unsub(); } catch {}
+    });
+    webrtcUnsubsRef.current = [];
     if (mediaStreamRef.current) {
       mediaStreamRef.current.getTracks().forEach(track => track.stop());
       mediaStreamRef.current = null;

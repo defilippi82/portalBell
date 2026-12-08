@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { db, auth } from '../firebaseConfig/firebase';
+import { db, obtenerAuth } from '../firebaseConfig/firebase';
 import { signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc, query, where } from 'firebase/firestore';
 
@@ -47,6 +47,7 @@ export default function UsuariosUFView() {
   const handleAdminLogin = async (e) => {
     e.preventDefault();
     try {
+      const auth = await obtenerAuth();
       await signInWithEmailAndPassword(auth, adminEmail, adminPass);
       setIsAdminLoggedIn(true);
     } catch (error) {
@@ -56,6 +57,7 @@ export default function UsuariosUFView() {
   };
 
   const handleLogout = async () => {
+    const auth = await obtenerAuth();
     await signOut(auth);
     setIsAdminLoggedIn(false);
     setEdificios([]);

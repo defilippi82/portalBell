@@ -485,9 +485,9 @@ export default function ResidenteView() {
 
               body: cuerpo,
 
-              icon: '/pwa-192x192.png',
+              icon: '/icon-192x192.png',
 
-              badge: '/pwa-192x192.png',
+              badge: '/icon-192x192.png',
 
               tag: `portalbell-${data.llamadoId || Date.now()}`,
 

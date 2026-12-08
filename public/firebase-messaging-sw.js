@@ -36,8 +36,8 @@ messaging.onBackgroundMessage(async (payload) => {
 
   const opciones = {
     body: cuerpo,
-    icon: "/pwa-192x192.png",
-    badge: "/pwa-192x192.png",
+    icon: "/icon-192x192.png",
+    badge: "/icon-192x192.png",
 
     // Vibración en dispositivos compatibles.
     vibrate: [200, 100, 200, 100, 200],
