@@ -24,7 +24,7 @@ export const Footer = () => {
         loading="lazy"
         style={{ marginBottom: '6px' }}
       />
-      <div style={{ fontWeight: 600, marginBottom: '4px' }}>PortalBell</div>
+      <div style={{ fontWeight: 600, marginBottom: '4px' }}>PortalBell - Producto de PortalBarrios</div>
       <div style={{ opacity: 0.75, marginBottom: '6px' }}>
         Timbre inteligente multiedificio · © {year}
       </div>
