@@ -7,17 +7,22 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return isSignedIn() && request.auth.token.role != 'residente';
+      return isSignedIn() && (
+        !('role' in request.auth.token) ||
+        request.auth.token.role != 'residente'
+      );
     }
 
     function isUnidadOwner(unidadId) {
       return isSignedIn() &&
+        'role' in request.auth.token &&
         request.auth.token.role == 'residente' &&
         request.auth.token.unidadId == unidadId;
     }
 
     function isUnidadMatch(edificioId, uf) {
       return isSignedIn() &&
+        'role' in request.auth.token &&
         request.auth.token.role == 'residente' &&
         request.auth.token.edificioId == edificioId &&
         request.auth.token.uf == uf;
