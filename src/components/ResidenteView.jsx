@@ -234,70 +234,63 @@ export default function ResidenteView() {
   // =====================================================
   // 6. BUSCAR UNIDAD
   // =====================================================
+  const [errorAcceso, setErrorAcceso] = useState('');
 
-  const buscarDatosUnidad = async (ufBuscada) => {
+const buscarDatosUnidad = async (ufBuscada) => {
+  try {
+    setErrorAcceso('');
+    const tokenGuardado = localStorage.getItem('portal_token');
 
-    try {
-      const tokenGuardado = localStorage.getItem('portal_token');
-      if (tokenGuardado) {
-        try {
-          const respAuth = await fetch('https://southamerica-east1-portalbell.cloudfunctions.net/autenticarResidente', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ uf: ufBuscada, token: tokenGuardado })
-          });
-          if (respAuth.ok) {
-            const authData = await respAuth.json();
-            if (authData.customToken) {
-              const auth = await obtenerAuth();
-              const { signInWithCustomToken } = await import('firebase/auth');
-              await signInWithCustomToken(auth, authData.customToken);
-            }
-          }
-        } catch (authErr) {
-          console.warn('No se pudo autenticar con Custom Token:', authErr);
-        }
-      }
-
-      const q = query(
-        collection(db, 'unidades'),
-        where('uf', '==', ufBuscada)
-      );
-
-      const querySnapshot = await getDocs(q);
-
-      if (!querySnapshot.empty) {
-
-        const docEncontrado = querySnapshot.docs[0];
-
-        const datosUnidad = {
-          id: docEncontrado.id,
-          ...docEncontrado.data()
-        };
-
-        setUfData(datosUnidad);
-
-        await cargarEstadoDispositivo(docEncontrado.id);
-
-        cargarSubUsuarios(docEncontrado.id);
-
-        cargarVisitantesFrecuentes(docEncontrado.id);
-
-        cargarHistorial(
-          datosUnidad.edificioId,
-          ufBuscada
-        );
-      }
-
-    } catch (error) {
-
-      console.error('Error buscando unidad:', error);
-
-    } finally {
-
-      setCargando(false);
+    if (!tokenGuardado) {
+      setErrorAcceso('Falta el token de acceso en el enlace.');
+      return;
     }
-  };
+
+    const respAuth = await fetch(
+      'https://southamerica-east1-portalbell.cloudfunctions.net/autenticarResidente',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ uf: ufBuscada, token: tokenGuardado })
+      }
+    );
+
+    const authData = await respAuth.json().catch(() => ({}));
+
+    if (!respAuth.ok || !authData.customToken) {
+      setErrorAcceso(authData.error || 'No se pudo validar tu acceso.');
+      return;
+    }
+
+    const auth = await obtenerAuth();
+    const { signInWithCustomToken } = await import('firebase/auth');
+    await signInWithCustomToken(auth, authData.customToken);
+
+    const q = query(
+      collection(db, 'unidades'),
+      where('uf', '==', ufBuscada)
+    );
+    const querySnapshot = await getDocs(q);
+
+    if (!querySnapshot.empty) {
+      const docEncontrado = querySnapshot.docs[0];
+      const datosUnidad = { id: docEncontrado.id, ...docEncontrado.data() };
+
+      setUfData(datosUnidad);
+      await cargarEstadoDispositivo(docEncontrado.id);
+      cargarSubUsuarios(docEncontrado.id);
+      cargarVisitantesFrecuentes(docEncontrado.id);
+      cargarHistorial(datosUnidad.edificioId, ufBuscada);
+    } else {
+      setErrorAcceso('No se encontró la unidad funcional.');
+    }
+  } catch (error) {
+    console.error('Error buscando unidad:', error);
+    setErrorAcceso('Error al cargar los datos de la unidad.');
+  } finally {
+    setCargando(false);
+  }
+};
 
   // =====================================================
   // 7. CAMBIAR PRESENCIA INDIVIDUAL
