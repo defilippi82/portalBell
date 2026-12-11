@@ -139,7 +139,7 @@ export default function VisitanteView() {
       (position) => {
         const lat = position.coords.latitude;
         const lng = position.coords.longitude;
-        const radioPermitidoMetros = 150000; // 150km de prueba
+        const radioPermitidoMetros = 50; // 50m de prueba
 
         const distancia = calcularDistanciaMetros(lat, lng, edificioLat, edificioLng);
         setDistanciaActualMetros(Math.round(distancia));
